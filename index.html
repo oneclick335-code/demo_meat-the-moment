@@ -300,6 +300,13 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .feat span b{color:var(--red);margin-right:6px}
 @media (max-width:980px){.phones img{width:180px}.phones img:nth-child(3){display:none}}
 @media (max-width:640px){.phones img{width:44%}.phones img:nth-child(2),.phones img:nth-child(3){display:none}.phones img:nth-child(4){display:block}}
+
+/* full-page snap (desktop) */
+@media (min-width:1001px) and (pointer:fine){
+ html.fp{scroll-behavior:auto}
+ html.fp section.sec,html.fp section.end{min-height:100vh;display:flex;flex-direction:column;justify-content:center}
+ html.fp section.sec>.w,html.fp section.end>.w{width:100%}
+}
 </style>
 </head>
 <body>
@@ -555,6 +562,34 @@ function onS(){var y=scrollY,H=document.documentElement.scrollHeight-innerHeight
 addEventListener('scroll',onS,{passive:true});addEventListener('resize',onS);onS();
 /* gallery: duplicate for loop */
 var gt=$('#galtr');gt.innerHTML+=gt.innerHTML;[].forEach.call(gt.children,function(c,i){if(i>=5)c.setAttribute('aria-hidden','true')});
+/* full-page snap: one wheel = one screen; pinned sections advance one step per wheel */
+(function(){
+ var mq=matchMedia('(min-width:1001px) and (pointer:fine)'),root=document.documentElement,busy=false,lastT=0;
+ function setfp(){root.classList.toggle('fp',mq.matches)}setfp();if(mq.addEventListener)mq.addEventListener('change',setfp);
+ function stops(){var vh=innerHeight,maxY=root.scrollHeight-vh,P=[0];
+  $$('section,footer.ft').filter(function(el){return !el.parentElement.closest('section')}).forEach(function(el){var t=Math.round(el.getBoundingClientRect().top+scrollY),h=el.offsetHeight,R=h-vh;
+   if(el.id==='problem'){[0,.45,.85].forEach(function(f){P.push(t+R*f)})}
+   else if(el.id==='story'){[0,.5,1].forEach(function(f){P.push(t+R*f)})}
+   else if(el.tagName==='FOOTER'){P.push(maxY)}
+   else{P.push(t);if(R>vh*.25){for(var y=t+vh*.85;y<t+R;y+=vh*.85)P.push(y);P.push(t+R)}}});
+  P=P.map(function(y){return Math.round(Math.max(0,Math.min(maxY,y)))}).sort(function(a,b){return a-b});
+  return P.filter(function(y,i){return i===0||y-P[i-1]>40})}
+ function anim(to){var from=scrollY,d=to-from,t0=null,D=Math.min(1000,Math.max(550,Math.abs(d)*.6));if(Math.abs(d)<2)return;busy=true;
+  function st(ts){if(!t0)t0=ts;var p=Math.min((ts-t0)/D,1),e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;scrollTo(0,from+d*e);if(p<1)requestAnimationFrame(st);else setTimeout(function(){busy=false},80)}
+  requestAnimationFrame(st)}
+ function move(dir){var P=stops(),y=scrollY,to=null,i;
+  if(dir>0){for(i=0;i<P.length;i++)if(P[i]>y+4){to=P[i];break}}
+  else{for(i=P.length-1;i>=0;i--)if(P[i]<y-4){to=P[i];break}}
+  if(to!==null)anim(to)}
+ addEventListener('wheel',function(e){if(!mq.matches||e.ctrlKey)return;
+  var g=e.target.closest&&e.target.closest('.gal');if(g&&Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+  e.preventDefault();var now=Date.now();if(busy){lastT=now;return}if(Math.abs(e.deltaY)<4)return;if(now-lastT<220){lastT=now;return}lastT=now;move(e.deltaY>0?1:-1)},{passive:false});
+ addEventListener('keydown',function(e){if(!mq.matches)return;var t=e.target;if(t.closest&&t.closest('input,textarea,select,[role=tab],[contenteditable]'))return;
+  var k=e.key,dn=k==='PageDown'||(k===' '&&!e.shiftKey)||k==='ArrowDown',up=k==='PageUp'||(k===' '&&e.shiftKey)||k==='ArrowUp';
+  if(k==='Home'){e.preventDefault();anim(0);return}if(k==='End'){e.preventDefault();anim(root.scrollHeight-innerHeight);return}
+  if(dn||up){if(t.tagName==='BUTTON'&&k===' ')return;e.preventDefault();if(!busy)move(dn?1:-1)}});
+ document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a||!mq.matches)return;var id=a.getAttribute('href').slice(1),el=id&&document.getElementById(id);if(!el)return;e.preventDefault();anim(id==='top'?0:Math.min(Math.round(el.getBoundingClientRect().top+scrollY),root.scrollHeight-innerHeight));history.replaceState(null,'','#'+id)});
+})();
 /* tabs */
 var tabs=$$('[role=tab]');function sel(b){tabs.forEach(function(x){var on=x===b;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1;var p=document.getElementById(x.getAttribute('aria-controls'));p.hidden=!on;p.classList.toggle('on',on)})}
 tabs.forEach(function(b,i){b.onclick=function(){sel(b)};b.onkeydown=function(e){var d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(d){var n=tabs[(i+d+tabs.length)%tabs.length];sel(n);n.focus()}}});
